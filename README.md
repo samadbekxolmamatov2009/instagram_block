@@ -6,6 +6,8 @@ Android ilova: **Instagramni parol bilan bloklaydi.**
 - "Bloklashni yoqish" bosilgach Instagram ilovasi (va Instagram Lite) ochilmaydi —
   darhol bosh ekranga qaytaradi va "Instagram bloklangan" oynasini ko'rsatadi.
 - Brauzerda `instagram.com` ochilsa ham bloklanadi (Chrome, Firefox, Opera, Samsung, Yandex, Edge, Brave va boshqalar).
+- **+5 daqiqa**: Instagram ochilganda chiqadigan ekranda tugma bor. Parolsiz bosiladi va Instagram
+  5 daqiqaga ochiladi (masalan, xabarlarga javob berish uchun). Kuniga 4 marta, har kuni qaytadan 4 ta bo'ladi.
 - Bloklashni **faqat parol bilan** o'chirish mumkin. 5 marta noto'g'ri kiritilsa — 30 soniya kutiladi.
 - Bloklash yoqilganda Sozlamalarda shu ilovaning sahifasi (o'chirib tashlash, maxsus imkoniyatlarni
   o'chirish, administratorni bekor qilish) ham ochilmaydi, ya'ni parolsiz chetlab o'tib bo'lmaydi.

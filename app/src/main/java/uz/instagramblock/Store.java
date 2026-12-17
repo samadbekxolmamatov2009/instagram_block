@@ -7,6 +7,9 @@ import android.util.Base64;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 /** Parol (tuzli SHA-256 xesh) va bloklash holatini saqlaydi. */
 final class Store {
@@ -14,6 +17,15 @@ final class Store {
     private static final String KEY_HASH = "pwd_hash";
     private static final String KEY_SALT = "pwd_salt";
     private static final String KEY_BLOCKING = "blocking";
+    private static final String KEY_GRACE_UNTIL = "grace_until";
+    private static final String KEY_GRACE_DAY = "grace_day";
+    private static final String KEY_GRACE_COUNT = "grace_count";
+
+    /** "+5 daqiqa": bir martada qancha vaqt ochiladi. */
+    static final int GRACE_MINUTES = 5;
+    /** "+5 daqiqa": kuniga necha marta ishlatish mumkin. */
+    static final int GRACE_PER_DAY = 4;
+    private static final long GRACE_MS = GRACE_MINUTES * 60_000L;
 
     private final SharedPreferences prefs;
 
@@ -50,6 +62,50 @@ final class Store {
 
     void setBlocking(boolean on) {
         prefs.edit().putBoolean(KEY_BLOCKING, on).apply();
+    }
+
+    // ------------------------------------------------------------ +5 daqiqa
+
+    /** Bugun "+5 daqiqa" necha marta ishlatilgan. */
+    int graceUsedToday() {
+        if (!today().equals(prefs.getString(KEY_GRACE_DAY, ""))) return 0;
+        return prefs.getInt(KEY_GRACE_COUNT, 0);
+    }
+
+    int graceLeftToday() {
+        return Math.max(0, GRACE_PER_DAY - graceUsedToday());
+    }
+
+    /** Vaqtinchalik ochishni boshlaydi. Bugungi limit tugagan bo'lsa false. */
+    boolean startGrace() {
+        int used = graceUsedToday();
+        if (used >= GRACE_PER_DAY) return false;
+        prefs.edit()
+                .putString(KEY_GRACE_DAY, today())
+                .putInt(KEY_GRACE_COUNT, used + 1)
+                .putLong(KEY_GRACE_UNTIL, System.currentTimeMillis() + GRACE_MS)
+                .apply();
+        return true;
+    }
+
+    /** Vaqtinchalik ochiq qolgan millisoniyalar (0 = ochiq emas). */
+    long graceRemainingMs() {
+        long left = prefs.getLong(KEY_GRACE_UNTIL, 0) - System.currentTimeMillis();
+        // Soat orqaga surilgan bo'lsa (left > 5 daqiqa), ochiq vaqtni bekor qilamiz.
+        if (left <= 0 || left > GRACE_MS) return 0;
+        return left;
+    }
+
+    boolean inGrace() {
+        return graceRemainingMs() > 0;
+    }
+
+    void endGrace() {
+        prefs.edit().putLong(KEY_GRACE_UNTIL, 0).apply();
+    }
+
+    private static String today() {
+        return new SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(new Date());
     }
 
     private static String hash(String password, byte[] salt) {

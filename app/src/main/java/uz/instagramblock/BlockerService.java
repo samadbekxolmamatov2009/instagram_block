@@ -62,12 +62,15 @@ public class BlockerService extends AccessibilityService {
         String pkg = event.getPackageName().toString();
         if (pkg.equals(getPackageName())) return;
 
+        // "+5 daqiqa" faol bo'lsa, Instagram va brauzerga ruxsat (Sozlamalar himoyasi ishlayveradi).
+        boolean grace = store.inGrace();
+
         if (INSTAGRAM.contains(pkg)) {
-            block(BlockActivity.REASON_INSTAGRAM);
+            if (!grace) block(BlockActivity.REASON_INSTAGRAM);
             return;
         }
 
-        boolean browser = BROWSERS.contains(pkg);
+        boolean browser = BROWSERS.contains(pkg) && !grace;
         boolean settings = SETTINGS.contains(pkg);
         if (!browser && !settings) return;
 

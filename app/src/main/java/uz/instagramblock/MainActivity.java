@@ -115,6 +115,16 @@ public class MainActivity extends Activity {
                         ? "Instagram ilovasi va instagram.com sayti ochilmaydi. O'chirish uchun parol kerak."
                         : "Bloklashni yoqing — shundan keyin Instagramga kira olmaysiz.",
                 14, Color.parseColor("#636366")));
+        if (blocking) {
+            long graceMs = store.graceRemainingMs();
+            if (graceMs > 0) {
+                status.addView(text("\u23F3 Instagram vaqtinchalik ochiq: yana "
+                        + (graceMs / 60_000 + 1) + " daqiqa", 14, Color.parseColor("#FF9500")));
+            }
+            status.addView(text("+" + Store.GRACE_MINUTES + " daqiqa: bugun " + store.graceLeftToday()
+                    + "/" + Store.GRACE_PER_DAY + " qoldi (Instagram ochilganda chiqadigan ekranda)",
+                    13, Color.parseColor("#8E8E93")));
+        }
         if (blocking && !service) {
             status.addView(text("\u26A0\uFE0F Maxsus imkoniyatlar xizmati o'chib qolgan! Bloklash ishlamayapti — quyida qayta yoqing.",
                     14, Color.parseColor("#FF3B30")));
