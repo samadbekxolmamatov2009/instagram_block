@@ -1,0 +1,376 @@
+package uz.instagramblock;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.provider.Settings;
+import android.text.InputType;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+public class MainActivity extends Activity {
+
+    private static final int MIN_LEN = 4;
+    private static final int MAX_TRIES = 5;
+    private static final long LOCKOUT_MS = 30_000;
+
+    private Store store;
+    private DevicePolicyManager dpm;
+    private ComponentName admin;
+    private LinearLayout content;
+
+    private int wrongTries;
+    private long lockedUntil;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        store = new Store(this);
+        dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+        admin = new ComponentName(this, AdminReceiver.class);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Color.parseColor("#F2F2F7"));
+        scroll.setFillViewport(true);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(20);
+        content.setPadding(p, dp(28), p, p);
+        scroll.addView(content);
+        setContentView(scroll);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        render();
+    }
+
+    // ---------------------------------------------------------------- UI
+
+    private void render() {
+        content.removeAllViews();
+        TextView title = text("Instagram Block", 28, Color.parseColor("#1C1C1E"));
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        content.addView(title);
+
+        if (!store.hasPassword()) {
+            renderSetup();
+        } else {
+            renderMain();
+        }
+    }
+
+    private void renderSetup() {
+        content.addView(text("Boshlash uchun parol o'rnating. Bloklashni o'chirish uchun shu parol so'raladi.",
+                15, Color.parseColor("#636366")));
+
+        LinearLayout card = card();
+        EditText p1 = passwordField("Yangi parol");
+        EditText p2 = passwordField("Parolni takrorlang");
+        card.addView(p1);
+        card.addView(p2);
+        card.addView(text("Parolni eslab qoling yoki ishonchli odamga (masalan, ota-onangizga) qo'ydiring.",
+                13, Color.parseColor("#8E8E93")));
+        content.addView(card);
+
+        content.addView(primaryButton("Parolni saqlash", v -> {
+            String a = p1.getText().toString();
+            String b = p2.getText().toString();
+            if (a.length() < MIN_LEN) {
+                toast("Parol kamida " + MIN_LEN + " ta belgidan iborat bo'lsin");
+            } else if (!a.equals(b)) {
+                toast("Parollar mos kelmadi");
+            } else {
+                store.setPassword(a);
+                toast("Parol saqlandi");
+                render();
+            }
+        }));
+    }
+
+    private void renderMain() {
+        boolean blocking = store.isBlocking();
+        boolean service = isServiceEnabled();
+        boolean adminOn = dpm.isAdminActive(admin);
+
+        // Holat kartasi
+        LinearLayout status = card();
+        TextView big = text(blocking ? "\uD83D\uDD12  Instagram bloklangan" : "\uD83D\uDD13  Bloklash o'chirilgan",
+                20, blocking ? Color.parseColor("#C13584") : Color.parseColor("#1C1C1E"));
+        big.setTypeface(Typeface.DEFAULT_BOLD);
+        status.addView(big);
+        status.addView(text(blocking
+                        ? "Instagram ilovasi va instagram.com sayti ochilmaydi. O'chirish uchun parol kerak."
+                        : "Bloklashni yoqing — shundan keyin Instagramga kira olmaysiz.",
+                14, Color.parseColor("#636366")));
+        if (blocking && !service) {
+            status.addView(text("\u26A0\uFE0F Maxsus imkoniyatlar xizmati o'chib qolgan! Bloklash ishlamayapti — quyida qayta yoqing.",
+                    14, Color.parseColor("#FF3B30")));
+        }
+        content.addView(status);
+
+        // Ruxsatlar
+        LinearLayout perms = card();
+        perms.addView(sectionTitle("Kerakli ruxsatlar"));
+        perms.addView(permRow("1. Maxsus imkoniyatlar (Accessibility)",
+                "Instagramni aniqlab, yopish uchun kerak.", service,
+                v -> openAccessibilitySettings()));
+        perms.addView(permRow("2. Qurilma administratori",
+                "Ilovani parolsiz o'chirib tashlashdan himoya qiladi.", adminOn,
+                v -> requestAdmin()));
+        content.addView(perms);
+
+        if (blocking) {
+            content.addView(primaryButton("Bloklashni o'chirish (parol)", v -> askPassword("Bloklashni o'chirish", () -> {
+                store.setBlocking(false);
+                if (dpm.isAdminActive(admin)) dpm.removeActiveAdmin(admin);
+                toast("Bloklash o'chirildi");
+                render();
+            })));
+        } else {
+            content.addView(primaryButton("Bloklashni yoqish", v -> {
+                if (!isServiceEnabled()) {
+                    toast("Avval maxsus imkoniyatlar xizmatini yoqing (1-band)");
+                    openAccessibilitySettings();
+                } else if (!dpm.isAdminActive(admin)) {
+                    toast("Avval qurilma administratorini yoqing (2-band)");
+                    requestAdmin();
+                } else {
+                    store.setBlocking(true);
+                    toast("Instagram bloklandi");
+                    render();
+                }
+            }));
+        }
+
+        content.addView(secondaryButton("Parolni o'zgartirish", v -> changePassword()));
+    }
+
+    private View permRow(String name, String hint, boolean ok, View.OnClickListener enable) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(10), 0, dp(10));
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        TextView n = text(name, 15, Color.parseColor("#1C1C1E"));
+        n.setPadding(0, 0, 0, 0);
+        texts.addView(n);
+        TextView h = text(hint, 13, Color.parseColor("#8E8E93"));
+        h.setPadding(0, dp(2), 0, 0);
+        texts.addView(h);
+        row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+
+        if (ok) {
+            TextView done = text("\u2705", 20, Color.BLACK);
+            done.setPadding(dp(8), 0, 0, 0);
+            row.addView(done);
+        } else {
+            Button b = new Button(this);
+            b.setText("Yoqish");
+            b.setAllCaps(false);
+            b.setTextColor(Color.WHITE);
+            b.setBackgroundResource(R.drawable.btn_bg);
+            b.setOnClickListener(enable);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(96), dp(40));
+            lp.leftMargin = dp(8);
+            row.addView(b, lp);
+        }
+        return row;
+    }
+
+    // ---------------------------------------------------------------- Parol dialoglari
+
+    private void askPassword(String title, Runnable onSuccess) {
+        long left = lockedUntil - SystemClock.elapsedRealtime();
+        if (left > 0) {
+            toast("Juda ko'p noto'g'ri urinish. " + (left / 1000 + 1) + " soniyadan keyin qayta urinib ko'ring");
+            return;
+        }
+        LinearLayout box = dialogBox();
+        EditText field = passwordField("Parol");
+        box.addView(field);
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setView(box)
+                .setPositiveButton("Tasdiqlash", null)
+                .setNegativeButton("Bekor qilish", null)
+                .create();
+        d.setOnShowListener(x -> d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (store.checkPassword(field.getText().toString())) {
+                wrongTries = 0;
+                d.dismiss();
+                onSuccess.run();
+            } else {
+                wrongTries++;
+                field.setText("");
+                if (wrongTries >= MAX_TRIES) {
+                    wrongTries = 0;
+                    lockedUntil = SystemClock.elapsedRealtime() + LOCKOUT_MS;
+                    d.dismiss();
+                    toast("Juda ko'p noto'g'ri urinish. 30 soniya kuting");
+                } else {
+                    field.setError("Parol noto'g'ri (" + (MAX_TRIES - wrongTries) + " ta urinish qoldi)");
+                }
+            }
+        }));
+        d.show();
+    }
+
+    private void changePassword() {
+        askPassword("Joriy parolni kiriting", () -> {
+            LinearLayout box = dialogBox();
+            EditText p1 = passwordField("Yangi parol");
+            EditText p2 = passwordField("Yangi parolni takrorlang");
+            box.addView(p1);
+            box.addView(p2);
+            AlertDialog d = new AlertDialog.Builder(this)
+                    .setTitle("Yangi parol")
+                    .setView(box)
+                    .setPositiveButton("Saqlash", null)
+                    .setNegativeButton("Bekor qilish", null)
+                    .create();
+            d.setOnShowListener(x -> d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String a = p1.getText().toString();
+                if (a.length() < MIN_LEN) {
+                    p1.setError("Kamida " + MIN_LEN + " ta belgi");
+                } else if (!a.equals(p2.getText().toString())) {
+                    p2.setError("Parollar mos kelmadi");
+                } else {
+                    store.setPassword(a);
+                    d.dismiss();
+                    toast("Parol o'zgartirildi");
+                }
+            }));
+            d.show();
+        });
+    }
+
+    // ---------------------------------------------------------------- Tizim
+
+    private boolean isServiceEnabled() {
+        String enabled = Settings.Secure.getString(getContentResolver(),
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        if (TextUtils.isEmpty(enabled)) return false;
+        ComponentName me = new ComponentName(this, BlockerService.class);
+        TextUtils.SimpleStringSplitter split = new TextUtils.SimpleStringSplitter(':');
+        split.setString(enabled);
+        for (String s : split) {
+            ComponentName c = ComponentName.unflattenFromString(s);
+            if (me.equals(c)) return true;
+        }
+        return false;
+    }
+
+    private void openAccessibilitySettings() {
+        new AlertDialog.Builder(this)
+                .setTitle("Maxsus imkoniyatlar")
+                .setMessage("Ochilgan oynada \"O'rnatilgan ilovalar\" bo'limidan \"Instagram Block\" ni tanlang va yoqing.\n\n"
+                        + "Agar tugma kulrang (bloklangan) bo'lsa: Sozlamalar → Ilovalar → Instagram Block → "
+                        + "yuqori o'ngdagi ⋮ → \"Cheklangan sozlamalarga ruxsat berish\" ni bosing, so'ng qayta urinib ko'ring.")
+                .setPositiveButton("Ochish", (d, w) ->
+                        startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                .setNegativeButton("Bekor qilish", null)
+                .show();
+    }
+
+    private void requestAdmin() {
+        Intent i = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
+        i.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin);
+        i.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, getString(R.string.admin_desc));
+        startActivity(i);
+    }
+
+    // ---------------------------------------------------------------- Yordamchilar
+
+    private LinearLayout card() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackgroundResource(R.drawable.card_bg);
+        int p = dp(16);
+        c.setPadding(p, p, p, p);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(16);
+        c.setLayoutParams(lp);
+        return c;
+    }
+
+    private LinearLayout dialogBox() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        return box;
+    }
+
+    private TextView sectionTitle(String s) {
+        TextView t = text(s, 13, Color.parseColor("#8E8E93"));
+        t.setAllCaps(true);
+        t.setPadding(0, 0, 0, dp(4));
+        return t;
+    }
+
+    private TextView text(String s, int sp, int color) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        t.setPadding(0, dp(6), 0, 0);
+        return t;
+    }
+
+    private EditText passwordField(String hint) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setSingleLine(true);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        return e;
+    }
+
+    private Button primaryButton(String label, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextSize(16);
+        b.setTextColor(Color.WHITE);
+        b.setBackgroundResource(R.drawable.btn_bg);
+        b.setOnClickListener(l);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(54));
+        lp.topMargin = dp(20);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private Button secondaryButton(String label, View.OnClickListener l) {
+        Button b = primaryButton(label, l);
+        b.setTextColor(Color.parseColor("#C13584"));
+        b.setBackgroundResource(R.drawable.btn_outline);
+        ((LinearLayout.LayoutParams) b.getLayoutParams()).topMargin = dp(12);
+        return b;
+    }
+
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_LONG).show();
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+}
