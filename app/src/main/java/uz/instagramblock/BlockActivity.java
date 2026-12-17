@@ -1,6 +1,7 @@
 package uz.instagramblock;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -107,14 +108,19 @@ public class BlockActivity extends Activity {
             showBlocked();
             return;
         }
-        Toast.makeText(this, "Instagram " + Store.GRACE_MINUTES + " daqiqaga ochildi", Toast.LENGTH_LONG).show();
-        Intent launch = getPackageManager().getLaunchIntentForPackage("com.instagram.android");
-        if (launch == null) launch = getPackageManager().getLaunchIntentForPackage("com.instagram.lite");
+        openInstagram(this);
+        finish();
+    }
+
+    /** "+5 daqiqa" boshlangach Instagramni ochadi (o'rnatilmagan bo'lsa, faqat xabar chiqaradi). */
+    static void openInstagram(Context ctx) {
+        Toast.makeText(ctx, "Instagram " + Store.GRACE_MINUTES + " daqiqaga ochildi", Toast.LENGTH_LONG).show();
+        Intent launch = ctx.getPackageManager().getLaunchIntentForPackage("com.instagram.android");
+        if (launch == null) launch = ctx.getPackageManager().getLaunchIntentForPackage("com.instagram.lite");
         if (launch != null) {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(launch);
+            ctx.startActivity(launch);
         }
-        finish();
     }
 
     // ---------------------------------------------------------------- Yordamchilar

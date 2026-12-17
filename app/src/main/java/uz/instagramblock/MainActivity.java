@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
                         + (graceMs / 60_000 + 1) + " daqiqa", 14, Color.parseColor("#FF9500")));
             }
             status.addView(text("+" + Store.GRACE_MINUTES + " daqiqa: bugun " + store.graceLeftToday()
-                    + "/" + Store.GRACE_PER_DAY + " qoldi (Instagram ochilganda chiqadigan ekranda)",
+                    + "/" + Store.GRACE_PER_DAY + " qoldi",
                     13, Color.parseColor("#8E8E93")));
         }
         if (blocking && !service) {
@@ -143,7 +143,26 @@ public class MainActivity extends Activity {
         content.addView(perms);
 
         if (blocking) {
-            content.addView(primaryButton("Bloklashni o'chirish (parol)", v -> askPassword("Bloklashni o'chirish", () -> {
+            int left = store.graceLeftToday();
+            boolean inGrace = store.inGrace();
+            Button extra = primaryButton("+" + Store.GRACE_MINUTES + " daqiqa  (qoldi: " + left + "/"
+                    + Store.GRACE_PER_DAY + ")", v -> {
+                if (store.startGrace()) {
+                    BlockActivity.openInstagram(this);
+                    render();
+                } else {
+                    toast("Bugungi limit tugadi");
+                }
+            });
+            if (left <= 0 || inGrace) {
+                extra.setEnabled(false);
+                extra.setAlpha(0.4f);
+            }
+            content.addView(extra);
+        }
+
+        if (blocking) {
+            content.addView(secondaryButton("Bloklashni o'chirish (parol)", v -> askPassword("Bloklashni o'chirish", () -> {
                 store.setBlocking(false);
                 if (dpm.isAdminActive(admin)) dpm.removeActiveAdmin(admin);
                 toast("Bloklash o'chirildi");
