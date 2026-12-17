@@ -3,8 +3,8 @@
 Android ilova: **Instagramni parol bilan bloklaydi.**
 
 - Parol avtomatik o'rnatiladi: `hechkim`. Uni ilova ichida "Parolni o'zgartirish" orqali almashtirish mumkin.
-- "Bloklashni yoqish" bosilgach Instagram ilovasi (va Instagram Lite) ochilmaydi —
-  darhol bosh ekranga qaytaradi va "Instagram bloklangan" oynasini ko'rsatadi.
+- Ruxsatlar berilishi bilan bloklash avtomatik yoqiladi: Instagram ilovasi (va Instagram Lite) ochilsa,
+  ustidan "Instagram bloklangan" oynasi chiqadi.
 - Brauzerda `instagram.com` ochilsa ham bloklanadi (Chrome, Firefox, Opera, Samsung, Yandex, Edge, Brave va boshqalar).
 - **+5 daqiqa**: Instagram ochilganda chiqadigan ekranda tugma bor. Parolsiz bosiladi va Instagram
   5 daqiqaga ochiladi (masalan, xabarlarga javob berish uchun). Kuniga 4 marta, har kuni qaytadan 4 ta bo'ladi.
@@ -15,12 +15,28 @@ Android ilova: **Instagramni parol bilan bloklaydi.**
 ## O'rnatish
 
 1. APK ni yuklab oling (GitHub → **Actions** → oxirgi "APK yig'ish" → `instagram_block-apk`) va telefoningizga o'rnating.
-2. Ilovani oching (parol avtomatik `hechkim` bo'ladi).
-3. **1. Maxsus imkoniyatlar** → "Yoqish" → ro'yxatdan *Instagram Block* ni yoqing.
-   - Android 13+ da tugma kulrang bo'lsa: Sozlamalar → Ilovalar → Instagram Block → ⋮ →
+2. Ilovani oching (parol avtomatik `hechkim` bo'ladi). Ilova ruxsatlarni o'zi so'raydi:
+   - **Qurilma administratori** oynasida "Faollashtirish" ni bosing.
+   - **Maxsus imkoniyatlar** ro'yxatidan *Instagram Block* ni yoqing.
+     Android 13+ da tugma kulrang bo'lsa: Sozlamalar → Ilovalar → Instagram Block → ⋮ →
      **"Cheklangan sozlamalarga ruxsat berish"**, keyin qayta urinib ko'ring.
-4. **2. Qurilma administratori** → "Yoqish" → "Faollashtirish".
-5. **Bloklashni yoqish** ni bosing.
+3. Shundan keyin bloklash **avtomatik yoqiladi**, tugma bosish shart emas.
+
+Android ruxsatlarni foydalanuvchi tasdig'isiz berishga yo'l qo'ymaydi, shuning uchun har biri uchun bir marta tasdiqlash kerak.
+
+### To'liq avtomatik o'rnatish (kompyuter orqali)
+
+Telefonda "Dasturchi sozlamalari" → "USB orqali tuzatish" yoqilgan bo'lsa, kompyuterdan o'rnatib,
+ruxsatlarni berib, bloklashni yoqish mumkin. Telefonda hech narsa bosish shart emas va Play Protect to'smaydi:
+
+```bash
+adb install -r instagram_block.apk
+adb shell dpm set-active-admin uz.instagramblock/.AdminReceiver
+adb shell settings put secure enabled_accessibility_services uz.instagramblock/.BlockerService
+adb shell settings put secure accessibility_enabled 1
+```
+
+Eslatma: uchinchi buyruq boshqa yoqilgan maxsus imkoniyat xizmatlarini o'chiradi (ular bo'lsa, qo'lda qayta yoqing).
 
 Bloklashni o'chirganingizda administrator huquqi ham avtomatik olib tashlanadi, shundan keyin ilovani oddiy o'chirib tashlash mumkin.
 

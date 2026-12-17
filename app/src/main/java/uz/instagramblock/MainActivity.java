@@ -36,6 +36,10 @@ public class MainActivity extends Activity {
     private int wrongTries;
     private long lockedUntil;
 
+    // Avtomatik sozlash: har bir ruxsat ilova ochilganda bir martadan so'raladi.
+    private boolean askedAdmin;
+    private boolean askedService;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -60,6 +64,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         render();
+        autoSetup();
     }
 
     // ---------------------------------------------------------------- UI
@@ -71,6 +76,28 @@ public class MainActivity extends Activity {
         content.addView(title);
 
         renderMain();
+    }
+
+    /**
+     * Ruxsatlarni o'zi so'raydi va ikkalasi berilgach bloklashni o'zi yoqadi.
+     * Android ruxsatlarni foydalanuvchining tasdig'isiz berishga yo'l qo'ymaydi, shuning uchun
+     * har biri uchun bir marta "Yoqish"/"Faollashtirish" bosish kerak.
+     */
+    private void autoSetup() {
+        if (store.isManuallyOff()) return;
+        boolean adminOn = dpm.isAdminActive(admin);
+        boolean service = isServiceEnabled();
+        if (!adminOn && !askedAdmin) {
+            askedAdmin = true;
+            requestAdmin();
+        } else if (!service && !askedService) {
+            askedService = true;
+            openAccessibilitySettings();
+        } else if (service && !store.isBlocking()) {
+            store.setBlocking(true);
+            toast("Instagram bloklandi");
+            render();
+        }
     }
 
     private void renderMain() {
@@ -137,12 +164,14 @@ public class MainActivity extends Activity {
         if (blocking) {
             content.addView(secondaryButton("Bloklashni o'chirish (parol)", v -> askPassword("Bloklashni o'chirish", () -> {
                 store.setBlocking(false);
+                store.setManuallyOff(true);
                 if (dpm.isAdminActive(admin)) dpm.removeActiveAdmin(admin);
                 toast("Bloklash o'chirildi");
                 render();
             })));
         } else {
             content.addView(primaryButton("Bloklashni yoqish", v -> {
+                store.setManuallyOff(false);
                 if (!isServiceEnabled()) {
                     toast("Avval maxsus imkoniyatlar xizmatini yoqing (1-band)");
                     openAccessibilitySettings();
