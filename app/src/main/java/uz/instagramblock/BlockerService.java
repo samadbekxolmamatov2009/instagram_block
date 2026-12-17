@@ -1,0 +1,143 @@
+package uz.instagramblock;
+
+import android.accessibilityservice.AccessibilityService;
+import android.content.Intent;
+import android.os.SystemClock;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Asosiy bloklovchi xizmat (Accessibility Service).
+ *  - Instagram ilovasi oldinga chiqsa: bosh ekranga qaytaradi va "bloklangan" oynasini ko'rsatadi.
+ *  - Brauzerda instagram.com ochilsa: xuddi shunday.
+ *  - Bloklash yoqilganda Sozlamalarda shu ilova sahifasi (o'chirish, maxsus imkoniyatlarni
+ *    o'chirish, administratorni bekor qilish) ochilsa: uni ham yopadi.
+ */
+public class BlockerService extends AccessibilityService {
+
+    private static final Set<String> INSTAGRAM = new HashSet<>(Arrays.asList(
+            "com.instagram.android",
+            "com.instagram.lite",
+            "com.instagram.layout",
+            "com.instagram.boomerang"));
+
+    private static final Set<String> BROWSERS = new HashSet<>(Arrays.asList(
+            "com.android.chrome", "com.chrome.beta", "com.chrome.dev", "com.chrome.canary",
+            "org.mozilla.firefox", "org.mozilla.firefox_beta", "org.mozilla.focus",
+            "com.opera.browser", "com.opera.mini.native", "com.opera.gx",
+            "com.sec.android.app.sbrowser", "com.yandex.browser", "ru.yandex.searchplugin",
+            "com.microsoft.emmx", "com.brave.browser", "com.duckduckgo.mobile.android",
+            "com.UCMobile.intl", "com.uc.browser.en", "com.mi.globalbrowser", "com.android.browser",
+            "com.vivaldi.browser", "com.kiwibrowser.browser", "com.huawei.browser",
+            "com.heytap.browser", "com.google.android.googlequicksearchbox"));
+
+    private static final Set<String> SETTINGS = new HashSet<>(Arrays.asList(
+            "com.android.settings", "com.miui.securitycenter", "com.miui.securitymanager",
+            "com.samsung.android.lool", "com.coloros.safecenter", "com.huawei.systemmanager",
+            "com.google.android.packageinstaller", "com.android.packageinstaller",
+            "com.google.android.permissioncontroller", "com.android.permissioncontroller"));
+
+    private static final String BLOCKED_HOST = "instagram.com";
+
+    private Store store;
+    private String appName;
+    private long lastScan;
+    private long lastBlock;
+
+    @Override
+    protected void onServiceConnected() {
+        super.onServiceConnected();
+        store = new Store(this);
+        appName = getString(R.string.app_name).toLowerCase(Locale.ROOT);
+    }
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (store == null || !store.isBlocking() || event.getPackageName() == null) return;
+        String pkg = event.getPackageName().toString();
+        if (pkg.equals(getPackageName())) return;
+
+        if (INSTAGRAM.contains(pkg)) {
+            block(BlockActivity.REASON_INSTAGRAM);
+            return;
+        }
+
+        boolean browser = BROWSERS.contains(pkg);
+        boolean settings = SETTINGS.contains(pkg);
+        if (!browser && !settings) return;
+
+        // Kontent o'zgarish hodisalari juda ko'p keladi: tekshiruvni cheklaymiz.
+        long now = SystemClock.uptimeMillis();
+        if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && now - lastScan < 500) {
+            return;
+        }
+        lastScan = now;
+
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return;
+
+        if (browser && findUrl(root, 0)) {
+            block(BlockActivity.REASON_INSTAGRAM);
+        } else if (settings && findText(root, appName, 0)) {
+            block(BlockActivity.REASON_PROTECT);
+        }
+    }
+
+    /** Brauzerning manzil satri (yoki tahrirlanadigan maydon) instagram.com ni o'z ichiga oladimi. */
+    private boolean findUrl(AccessibilityNodeInfo node, int depth) {
+        if (node == null || depth > 40) return false;
+        CharSequence text = node.getText();
+        if (text != null) {
+            String id = node.getViewIdResourceName();
+            boolean urlField = node.isEditable()
+                    || (id != null && (id.contains("url") || id.contains("address") || id.contains("search")));
+            if (urlField && isInstagramUrl(text.toString())) return true;
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            if (findUrl(node.getChild(i), depth + 1)) return true;
+        }
+        return false;
+    }
+
+    static boolean isInstagramUrl(String raw) {
+        String s = raw.trim().toLowerCase(Locale.ROOT);
+        if (s.contains(" ")) return false; // qidiruv so'rovi, manzil emas
+        s = s.replaceFirst("^[a-z]+://", "");
+        int slash = s.indexOf('/');
+        String host = slash >= 0 ? s.substring(0, slash) : s;
+        return host.equals(BLOCKED_HOST) || host.endsWith("." + BLOCKED_HOST)
+                || host.equals("instagr.am") || host.endsWith(".instagr.am");
+    }
+
+    private boolean findText(AccessibilityNodeInfo node, String needle, int depth) {
+        if (node == null || depth > 40) return false;
+        CharSequence text = node.getText();
+        if (text != null && text.toString().toLowerCase(Locale.ROOT).contains(needle)) return true;
+        CharSequence desc = node.getContentDescription();
+        if (desc != null && desc.toString().toLowerCase(Locale.ROOT).contains(needle)) return true;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            if (findText(node.getChild(i), needle, depth + 1)) return true;
+        }
+        return false;
+    }
+
+    private void block(int reason) {
+        long now = SystemClock.uptimeMillis();
+        performGlobalAction(GLOBAL_ACTION_HOME);
+        if (now - lastBlock < 800) return;
+        lastBlock = now;
+        Intent i = new Intent(this, BlockActivity.class);
+        i.putExtra(BlockActivity.EXTRA_REASON, reason);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        startActivity(i);
+    }
+
+    @Override
+    public void onInterrupt() {
+    }
+}

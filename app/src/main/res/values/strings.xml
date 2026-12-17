@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Instagram Block</string>
+    <string name="accessibility_desc">Instagram ilovasi va instagram.com saytini bloklaydi. Bloklashni faqat parol bilan o\'chirish mumkin.</string>
+    <string name="admin_desc">Ilovani parolsiz o\'chirib tashlashdan himoya qiladi.</string>
+</resources>
