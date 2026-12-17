@@ -1,6 +1,8 @@
 package uz.instagramblock;
 
 import android.accessibilityservice.AccessibilityService;
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
@@ -48,12 +50,28 @@ public class BlockerService extends AccessibilityService {
     private String appName;
     private long lastScan;
     private long lastBlock;
+    private long connectedAt;
+    private DevicePolicyManager dpm;
+    private ComponentName admin;
 
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
         store = new Store(this);
         appName = getString(R.string.app_name).toLowerCase(Locale.ROOT);
+        connectedAt = SystemClock.uptimeMillis();
+        dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
+        admin = new ComponentName(this, AdminReceiver.class);
+
+        // Xizmat yoqilishi bilan bloklash avtomatik yoqiladi (parol bilan o'chirilmagan bo'lsa)
+        // va foydalanuvchi Sozlamalardan ilovaga qaytariladi.
+        if (!store.isManuallyOff()) {
+            if (!store.hasPassword()) store.setPassword(Store.DEFAULT_PASSWORD);
+            store.setBlocking(true);
+            Intent i = new Intent(this, MainActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            startActivity(i);
+        }
     }
 
     @Override
@@ -71,7 +89,11 @@ public class BlockerService extends AccessibilityService {
         }
 
         boolean browser = BROWSERS.contains(pkg) && !grace;
-        boolean settings = SETTINGS.contains(pkg);
+        // Sozlamalar himoyasi faqat administrator yoqilganda ishlaydi (aks holda administratorni
+        // yoqish oynasining o'zi ham yopilib qolardi) va xizmat yoqilgan zahoti emas.
+        boolean settings = SETTINGS.contains(pkg)
+                && dpm != null && dpm.isAdminActive(admin)
+                && SystemClock.uptimeMillis() - connectedAt > 3000;
         if (!browser && !settings) return;
 
         // Kontent o'zgarish hodisalari juda ko'p keladi: tekshiruvni cheklaymiz.

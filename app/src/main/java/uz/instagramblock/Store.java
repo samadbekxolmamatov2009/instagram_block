@@ -17,9 +17,13 @@ final class Store {
     private static final String KEY_HASH = "pwd_hash";
     private static final String KEY_SALT = "pwd_salt";
     private static final String KEY_BLOCKING = "blocking";
+    private static final String KEY_MANUAL_OFF = "manual_off";
     private static final String KEY_GRACE_UNTIL = "grace_until";
     private static final String KEY_GRACE_DAY = "grace_day";
     private static final String KEY_GRACE_COUNT = "grace_count";
+
+    /** Ilova birinchi ochilganda avtomatik o'rnatiladigan parol. */
+    static final String DEFAULT_PASSWORD = "hechkim";
 
     /** "+5 daqiqa": bir martada qancha vaqt ochiladi. */
     static final int GRACE_MINUTES = 5;
@@ -62,6 +66,18 @@ final class Store {
 
     void setBlocking(boolean on) {
         prefs.edit().putBoolean(KEY_BLOCKING, on).apply();
+    }
+
+    /**
+     * Foydalanuvchi bloklashni parol bilan o'zi o'chirganmi. Shunda ilova bloklashni
+     * avtomatik qayta yoqmaydi va ruxsatlarni qayta so'ramaydi.
+     */
+    boolean isManuallyOff() {
+        return prefs.getBoolean(KEY_MANUAL_OFF, false);
+    }
+
+    void setManuallyOff(boolean off) {
+        prefs.edit().putBoolean(KEY_MANUAL_OFF, off).apply();
     }
 
     // ------------------------------------------------------------ +5 daqiqa

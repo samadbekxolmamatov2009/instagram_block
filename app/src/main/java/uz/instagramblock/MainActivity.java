@@ -36,12 +36,18 @@ public class MainActivity extends Activity {
     private int wrongTries;
     private long lockedUntil;
 
+    // Avtomatik sozlash: har bir ruxsat ilova ochilganda bir martadan so'raladi.
+    private boolean askedAdmin;
+    private boolean askedService;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         store = new Store(this);
         dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
         admin = new ComponentName(this, AdminReceiver.class);
+        // Birinchi ishga tushganda parol avtomatik o'rnatiladi.
+        if (!store.hasPassword()) store.setPassword(Store.DEFAULT_PASSWORD);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.parseColor("#F2F2F7"));
@@ -58,6 +64,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         render();
+        autoSetup();
     }
 
     // ---------------------------------------------------------------- UI
@@ -68,36 +75,29 @@ public class MainActivity extends Activity {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         content.addView(title);
 
-        if (!store.hasPassword()) {
-            renderSetup();
-        } else {
-            renderMain();
-        }
+        renderMain();
     }
 
-    private void renderSetup() {
-        content.addView(text("Boshlash uchun parol o'rnating. Bloklashni o'chirish uchun shu parol so'raladi.",
-                15, Color.parseColor("#636366")));
-
-        LinearLayout card = card();
-        EditText p1 = passwordField("Yangi parol");
-        // Takrorlash maydoni yo'q, shuning uchun xato yozilmasligi uchun parol ko'rinib turadi.
-        p1.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-        card.addView(p1);
-        card.addView(text("Parolni eslab qoling yoki ishonchli odamga (masalan, ota-onangizga) qo'ydiring.",
-                13, Color.parseColor("#8E8E93")));
-        content.addView(card);
-
-        content.addView(primaryButton("Parolni saqlash", v -> {
-            String a = p1.getText().toString();
-            if (a.length() < MIN_LEN) {
-                toast("Parol kamida " + MIN_LEN + " ta belgidan iborat bo'lsin");
-            } else {
-                store.setPassword(a);
-                toast("Parol saqlandi");
-                render();
-            }
-        }));
+    /**
+     * Ruxsatlarni o'zi so'raydi va ikkalasi berilgach bloklashni o'zi yoqadi.
+     * Android ruxsatlarni foydalanuvchining tasdig'isiz berishga yo'l qo'ymaydi, shuning uchun
+     * har biri uchun bir marta "Yoqish"/"Faollashtirish" bosish kerak.
+     */
+    private void autoSetup() {
+        if (store.isManuallyOff()) return;
+        boolean adminOn = dpm.isAdminActive(admin);
+        boolean service = isServiceEnabled();
+        if (!adminOn && !askedAdmin) {
+            askedAdmin = true;
+            requestAdmin();
+        } else if (!service && !askedService) {
+            askedService = true;
+            openAccessibilitySettings();
+        } else if (service && !store.isBlocking()) {
+            store.setBlocking(true);
+            toast("Instagram bloklandi");
+            render();
+        }
     }
 
     private void renderMain() {
@@ -164,12 +164,14 @@ public class MainActivity extends Activity {
         if (blocking) {
             content.addView(secondaryButton("Bloklashni o'chirish (parol)", v -> askPassword("Bloklashni o'chirish", () -> {
                 store.setBlocking(false);
+                store.setManuallyOff(true);
                 if (dpm.isAdminActive(admin)) dpm.removeActiveAdmin(admin);
                 toast("Bloklash o'chirildi");
                 render();
             })));
         } else {
             content.addView(primaryButton("Bloklashni yoqish", v -> {
+                store.setManuallyOff(false);
                 if (!isServiceEnabled()) {
                     toast("Avval maxsus imkoniyatlar xizmatini yoqing (1-band)");
                     openAccessibilitySettings();
