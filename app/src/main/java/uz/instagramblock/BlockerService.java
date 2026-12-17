@@ -62,12 +62,15 @@ public class BlockerService extends AccessibilityService {
         String pkg = event.getPackageName().toString();
         if (pkg.equals(getPackageName())) return;
 
+        // "+5 daqiqa" faol bo'lsa, Instagram va brauzerga ruxsat (Sozlamalar himoyasi ishlayveradi).
+        boolean grace = store.inGrace();
+
         if (INSTAGRAM.contains(pkg)) {
-            block(BlockActivity.REASON_INSTAGRAM);
+            if (!grace && isForeground(event, pkg)) block(BlockActivity.REASON_INSTAGRAM);
             return;
         }
 
-        boolean browser = BROWSERS.contains(pkg);
+        boolean browser = BROWSERS.contains(pkg) && !grace;
         boolean settings = SETTINGS.contains(pkg);
         if (!browser && !settings) return;
 
@@ -126,9 +129,22 @@ public class BlockerService extends AccessibilityService {
         return false;
     }
 
+    /**
+     * Hodisa kelgan ilova haqiqatan ham ekranda (oldinda)mi. Bloklash oynasi ochilgach ham
+     * Instagram orqada hodisa yuborib turadi; ularni e'tiborsiz qoldiramiz.
+     */
+    private boolean isForeground(AccessibilityEvent event, String pkg) {
+        if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return true;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        return root != null && root.getPackageName() != null && pkg.equals(root.getPackageName().toString());
+    }
+
+    /**
+     * Bloklash oynasini Instagram ustidan ochadi. Bosh ekranga (HOME) o'tkazmaymiz: aks holda
+     * Instagramdan kelgan keyingi hodisalar bloklash oynasini ham yopib yuborardi.
+     */
     private void block(int reason) {
         long now = SystemClock.uptimeMillis();
-        performGlobalAction(GLOBAL_ACTION_HOME);
         if (now - lastBlock < 800) return;
         lastBlock = now;
         Intent i = new Intent(this, BlockActivity.class);
