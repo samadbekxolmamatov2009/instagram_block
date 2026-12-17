@@ -81,20 +81,17 @@ public class MainActivity extends Activity {
 
         LinearLayout card = card();
         EditText p1 = passwordField("Yangi parol");
-        EditText p2 = passwordField("Parolni takrorlang");
+        // Takrorlash maydoni yo'q, shuning uchun xato yozilmasligi uchun parol ko'rinib turadi.
+        p1.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         card.addView(p1);
-        card.addView(p2);
         card.addView(text("Parolni eslab qoling yoki ishonchli odamga (masalan, ota-onangizga) qo'ydiring.",
                 13, Color.parseColor("#8E8E93")));
         content.addView(card);
 
         content.addView(primaryButton("Parolni saqlash", v -> {
             String a = p1.getText().toString();
-            String b = p2.getText().toString();
             if (a.length() < MIN_LEN) {
                 toast("Parol kamida " + MIN_LEN + " ta belgidan iborat bo'lsin");
-            } else if (!a.equals(b)) {
-                toast("Parollar mos kelmadi");
             } else {
                 store.setPassword(a);
                 toast("Parol saqlandi");
