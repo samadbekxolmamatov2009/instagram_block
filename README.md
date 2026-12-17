@@ -2,7 +2,7 @@
 
 Android ilova: **Instagramni parol bilan bloklaydi.**
 
-- Birinchi ochilganda parol o'rnatasiz.
+- Parol avtomatik o'rnatiladi: `hechkim`. Uni ilova ichida "Parolni o'zgartirish" orqali almashtirish mumkin.
 - "Bloklashni yoqish" bosilgach Instagram ilovasi (va Instagram Lite) ochilmaydi —
   darhol bosh ekranga qaytaradi va "Instagram bloklangan" oynasini ko'rsatadi.
 - Brauzerda `instagram.com` ochilsa ham bloklanadi (Chrome, Firefox, Opera, Samsung, Yandex, Edge, Brave va boshqalar).
@@ -15,7 +15,7 @@ Android ilova: **Instagramni parol bilan bloklaydi.**
 ## O'rnatish
 
 1. APK ni yuklab oling (GitHub → **Actions** → oxirgi "APK yig'ish" → `instagram_block-apk`) va telefoningizga o'rnating.
-2. Ilovani oching, parol o'rnating.
+2. Ilovani oching (parol avtomatik `hechkim` bo'ladi).
 3. **1. Maxsus imkoniyatlar** → "Yoqish" → ro'yxatdan *Instagram Block* ni yoqing.
    - Android 13+ da tugma kulrang bo'lsa: Sozlamalar → Ilovalar → Instagram Block → ⋮ →
      **"Cheklangan sozlamalarga ruxsat berish"**, keyin qayta urinib ko'ring.

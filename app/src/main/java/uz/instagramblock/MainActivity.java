@@ -42,6 +42,8 @@ public class MainActivity extends Activity {
         store = new Store(this);
         dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
         admin = new ComponentName(this, AdminReceiver.class);
+        // Birinchi ishga tushganda parol avtomatik o'rnatiladi.
+        if (!store.hasPassword()) store.setPassword(Store.DEFAULT_PASSWORD);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.parseColor("#F2F2F7"));
@@ -68,36 +70,7 @@ public class MainActivity extends Activity {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         content.addView(title);
 
-        if (!store.hasPassword()) {
-            renderSetup();
-        } else {
-            renderMain();
-        }
-    }
-
-    private void renderSetup() {
-        content.addView(text("Boshlash uchun parol o'rnating. Bloklashni o'chirish uchun shu parol so'raladi.",
-                15, Color.parseColor("#636366")));
-
-        LinearLayout card = card();
-        EditText p1 = passwordField("Yangi parol");
-        // Takrorlash maydoni yo'q, shuning uchun xato yozilmasligi uchun parol ko'rinib turadi.
-        p1.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-        card.addView(p1);
-        card.addView(text("Parolni eslab qoling yoki ishonchli odamga (masalan, ota-onangizga) qo'ydiring.",
-                13, Color.parseColor("#8E8E93")));
-        content.addView(card);
-
-        content.addView(primaryButton("Parolni saqlash", v -> {
-            String a = p1.getText().toString();
-            if (a.length() < MIN_LEN) {
-                toast("Parol kamida " + MIN_LEN + " ta belgidan iborat bo'lsin");
-            } else {
-                store.setPassword(a);
-                toast("Parol saqlandi");
-                render();
-            }
-        }));
+        renderMain();
     }
 
     private void renderMain() {

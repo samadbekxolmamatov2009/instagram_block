@@ -21,6 +21,9 @@ final class Store {
     private static final String KEY_GRACE_DAY = "grace_day";
     private static final String KEY_GRACE_COUNT = "grace_count";
 
+    /** Ilova birinchi ochilganda avtomatik o'rnatiladigan parol. */
+    static final String DEFAULT_PASSWORD = "hechkim";
+
     /** "+5 daqiqa": bir martada qancha vaqt ochiladi. */
     static final int GRACE_MINUTES = 5;
     /** "+5 daqiqa": kuniga necha marta ishlatish mumkin. */
