@@ -63,9 +63,10 @@ public class BlockerService extends AccessibilityService {
         dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
         admin = new ComponentName(this, AdminReceiver.class);
 
-        // Xizmat yoqilishi bilan bloklash avtomatik yoqiladi (parol bilan o'chirilmagan bo'lsa)
-        // va foydalanuvchi Sozlamalardan ilovaga qaytariladi.
-        if (!store.isManuallyOff()) {
+        // Xizmat birinchi marta yoqilganda bloklash avtomatik yoqiladi (parol bilan o'chirilmagan
+        // bo'lsa) va foydalanuvchi Sozlamalardan ilovaga qaytariladi. Telefon qayta yonganda xizmat
+        // yana ulanadi, lekin bloklash allaqachon yoqiq: unda ilova oynasi ochilmaydi.
+        if (!store.isManuallyOff() && !store.isBlocking()) {
             if (!store.hasPassword()) store.setPassword(Store.DEFAULT_PASSWORD);
             store.setBlocking(true);
             Intent i = new Intent(this, MainActivity.class);
