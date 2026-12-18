@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- "+5 daqiqa" dan keyin Instagramni to'g'ridan-to'g'ri ochish uchun -->
     <queries>
         <package android:name="com.instagram.android" />
         <package android:name="com.instagram.lite" />
+        <package android:name="com.instagram.layout" />
+        <package android:name="com.instagram.boomerang" />
     </queries>
 
     <application
@@ -52,6 +56,14 @@
                 android:resource="@xml/device_admin" />
             <intent-filter>
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".GraceEndReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
     </application>

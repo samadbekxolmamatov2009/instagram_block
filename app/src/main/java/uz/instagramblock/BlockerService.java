@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService;
 import android.app.admin.DevicePolicyManager;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -22,11 +24,7 @@ import java.util.Set;
  */
 public class BlockerService extends AccessibilityService {
 
-    private static final Set<String> INSTAGRAM = new HashSet<>(Arrays.asList(
-            "com.instagram.android",
-            "com.instagram.lite",
-            "com.instagram.layout",
-            "com.instagram.boomerang"));
+    private static final Set<String> INSTAGRAM = new HashSet<>(Arrays.asList(Owner.INSTAGRAM));
 
     private static final Set<String> BROWSERS = new HashSet<>(Arrays.asList(
             "com.android.chrome", "com.chrome.beta", "com.chrome.dev", "com.chrome.canary",
@@ -53,6 +51,16 @@ public class BlockerService extends AccessibilityService {
     private long connectedAt;
     private DevicePolicyManager dpm;
     private ComponentName admin;
+    private long lastOwnerApply;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable ownerTick = new Runnable() {
+        @Override
+        public void run() {
+            // Device Owner rejimida +5 daqiqa tugashini kutmasdan aniq vaqtida Instagram'ni to'xtatadi.
+            Owner.apply(BlockerService.this);
+            handler.postDelayed(this, 15_000);
+        }
+    };
 
     @Override
     protected void onServiceConnected() {
@@ -62,6 +70,7 @@ public class BlockerService extends AccessibilityService {
         connectedAt = SystemClock.uptimeMillis();
         dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
         admin = new ComponentName(this, AdminReceiver.class);
+        handler.post(ownerTick);
 
         // Xizmat birinchi marta yoqilganda bloklash avtomatik yoqiladi (parol bilan o'chirilmagan
         // bo'lsa) va foydalanuvchi Sozlamalardan ilovaga qaytariladi. Telefon qayta yonganda xizmat
@@ -79,6 +88,12 @@ public class BlockerService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (store == null || !store.isBlocking() || event.getPackageName() == null) return;
         String pkg = event.getPackageName().toString();
+        long t = SystemClock.uptimeMillis();
+        if (INSTAGRAM.contains(pkg) && t - lastOwnerApply > 3000) {
+            // Yangi o'rnatilgan Instagram (masalan, Lite) ham darhol to'xtatiladi.
+            lastOwnerApply = t;
+            Owner.apply(this);
+        }
         if (pkg.equals(getPackageName())) return;
 
         // "+5 daqiqa" faol bo'lsa, Instagram va brauzerga ruxsat (Sozlamalar himoyasi ishlayveradi).
@@ -174,6 +189,12 @@ public class BlockerService extends AccessibilityService {
         i.putExtra(BlockActivity.EXTRA_REASON, reason);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         startActivity(i);
+    }
+
+    @Override
+    public void onDestroy() {
+        handler.removeCallbacks(ownerTick);
+        super.onDestroy();
     }
 
     @Override

@@ -40,10 +40,40 @@ Eslatma: uchinchi buyruq boshqa yoqilgan maxsus imkoniyat xizmatlarini o'chiradi
 
 Bloklashni o'chirganingizda administrator huquqi ham avtomatik olib tashlanadi, shundan keyin ilovani oddiy o'chirib tashlash mumkin.
 
+## To'liq himoya (Device Owner)
+
+Ixtiyoriy, lekin eng kuchli rejim. Ilova "qurilma egasi" bo'ladi va bloklash yoqiq turganda **Android'ning o'zi** taqiqlaydi:
+
+| Aylanib o'tish yo'li | Holat |
+|---|---|
+| Instagram ilovasi | "To'xtatilgan" — ochilmaydi (+5 daqiqada vaqtincha ochiladi) |
+| Instagram Block / Instagram'ni o'chirib tashlash | Taqiqlangan (Sozlamalar, Play Market, ADB) |
+| Xavfsiz rejim (Safe mode) | Taqiqlangan |
+| Sozlamalardan zavod sozlamalariga qaytarish | Taqiqlangan |
+| Dasturchi rejimi va USB orqali tuzatish (ADB) | Taqiqlangan |
+| Yangi foydalanuvchi / mehmon | Taqiqlangan (Android 9+ da o'tish ham) |
+| Sana-vaqtni o'zgartirish (+5 limitini aldash) | Taqiqlangan (Android 9+) |
+
+Yoqish (bir marta, kompyuter kerak):
+
+1. Sozlamalar → Hisoblar: **barcha hisoblarni** (Google, Xiaomi, Samsung va h.k.) vaqtincha olib tashlang — Android hisob bor telefonda bu rejimga ruxsat bermaydi.
+2. Dasturchi rejimi → "USB orqali tuzatish" ni yoqing, telefonni kompyuterga ulang.
+3. Ilovani o'rnating (yoki allaqachon o'rnatilgan bo'lsa, shu qadamni o'tkazing) va buyruqni bajaring:
+
+```bash
+adb shell dpm set-device-owner uz.instagramblock/.AdminReceiver
+```
+
+4. `Success` chiqsa, hisoblarni qaytadan qo'shing va Instagram Block ilovasini oching (holat "3. To'liq himoya ✅").
+
+Bekor qilish: ilovada bloklashni parol bilan o'chiring → **"To'liq himoyani bekor qilish"**. Shundan keyin ilovani odatdagidek o'chirib tashlash mumkin.
+
 ## Cheklovlar
 
 - Faqat Android (iPhone'da bunday bloklash Apple ruxsatisiz imkonsiz).
-- Xavfsiz rejim (Safe mode) yoki telefonni zavod sozlamalariga qaytarish bloklashni chetlab o'tadi — buni hech bir oddiy ilova to'xtata olmaydi.
+- Oddiy rejimda xavfsiz rejim (Safe mode) yoki zavod sozlamalariga qaytarish bloklashni chetlab o'tadi. "To'liq himoya" rejimi bularni taqiqlaydi.
+- To'liq himoyada ham recovery rejimi (tugmalar bilan) orqali telefonni butunlay tozalash mumkin — buni hech bir ilova to'xtata olmaydi. Bunda telefondagi hamma narsa o'chadi va eski Google hisobi so'raladi.
+- Brauzerdagi instagram.com maxsus imkoniyatlar xizmati orqali bloklanadi; uni o'chirishga urinishni ilova yopib turadi.
 - Ba'zi telefonlar (Xiaomi, Huawei, Oppo) fon ilovalarini o'chirib qo'yadi: ilova uchun "Avtomatik ishga tushirish"ni yoqing va batareya tejashni "Cheklovsiz" qiling.
 
 ## Yig'ish

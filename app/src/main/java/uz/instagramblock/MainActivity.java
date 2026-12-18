@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Owner.apply(this);
         render();
         autoSetup();
     }
@@ -95,6 +96,7 @@ public class MainActivity extends Activity {
             openAccessibilitySettings();
         } else if (service && !store.isBlocking()) {
             store.setBlocking(true);
+            Owner.apply(this);
             toast("Instagram bloklandi");
             render();
         }
@@ -104,6 +106,7 @@ public class MainActivity extends Activity {
         boolean blocking = store.isBlocking();
         boolean service = isServiceEnabled();
         boolean adminOn = dpm.isAdminActive(admin);
+        boolean owner = Owner.isOwner(this);
 
         // Holat kartasi
         LinearLayout status = card();
@@ -140,6 +143,10 @@ public class MainActivity extends Activity {
         perms.addView(permRow("2. Qurilma administratori",
                 "Ilovani parolsiz o'chirib tashlashdan himoya qiladi.", adminOn,
                 v -> requestAdmin()));
+        perms.addView(permRow("3. To'liq himoya (Device Owner)",
+                owner ? "Xavfsiz rejim, zavod sozlamalari, ADB va ilovani o'chirish taqiqlangan."
+                      : "Ixtiyoriy. Kompyuter orqali bir marta yoqiladi.", owner,
+                v -> showOwnerHelp(), "Qanday?"));
         content.addView(perms);
 
         if (blocking) {
@@ -148,7 +155,7 @@ public class MainActivity extends Activity {
             Button extra = primaryButton("+" + Store.GRACE_MINUTES + " daqiqa  (qoldi: " + left + "/"
                     + Store.GRACE_PER_DAY + ")", v -> {
                 if (store.startGrace()) {
-                    BlockActivity.openInstagram(this);
+                    BlockActivity.openInstagram(this); // Owner.apply ham shu yerda chaqiriladi
                     render();
                 } else {
                     toast("Bugungi limit tugadi");
@@ -165,7 +172,8 @@ public class MainActivity extends Activity {
             content.addView(secondaryButton("Bloklashni o'chirish (parol)", v -> askPassword("Bloklashni o'chirish", () -> {
                 store.setBlocking(false);
                 store.setManuallyOff(true);
-                if (dpm.isAdminActive(admin)) dpm.removeActiveAdmin(admin);
+                if (Owner.isOwner(this)) Owner.apply(this);
+                else if (dpm.isAdminActive(admin)) dpm.removeActiveAdmin(admin);
                 toast("Bloklash o'chirildi");
                 render();
             })));
@@ -180,16 +188,29 @@ public class MainActivity extends Activity {
                     requestAdmin();
                 } else {
                     store.setBlocking(true);
+                    Owner.apply(this);
                     toast("Instagram bloklandi");
                     render();
                 }
             }));
+            if (owner) {
+                content.addView(secondaryButton("To'liq himoyani bekor qilish (o'chirib tashlash uchun)",
+                        v -> askPassword("To'liq himoyani bekor qilish", () -> {
+                            Owner.release(this);
+                            toast("To'liq himoya bekor qilindi. Endi ilovani o'chirib tashlash mumkin");
+                            render();
+                        })));
+            }
         }
 
         content.addView(secondaryButton("Parolni o'zgartirish", v -> changePassword()));
     }
 
     private View permRow(String name, String hint, boolean ok, View.OnClickListener enable) {
+        return permRow(name, hint, ok, enable, "Yoqish");
+    }
+
+    private View permRow(String name, String hint, boolean ok, View.OnClickListener enable, String action) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -211,7 +232,7 @@ public class MainActivity extends Activity {
             row.addView(done);
         } else {
             Button b = new Button(this);
-            b.setText("Yoqish");
+            b.setText(action);
             b.setAllCaps(false);
             b.setTextColor(Color.WHITE);
             b.setBackgroundResource(R.drawable.btn_bg);
@@ -315,6 +336,31 @@ public class MainActivity extends Activity {
                 .setPositiveButton("Ochish", (d, w) ->
                         startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
                 .setNegativeButton("Bekor qilish", null)
+                .show();
+    }
+
+    /** Device Owner rejimini yoqish bo'yicha yo'riqnoma (kompyuterda bitta buyruq). */
+    private void showOwnerHelp() {
+        String cmd = "adb shell dpm set-device-owner " + getPackageName() + "/.AdminReceiver";
+        new AlertDialog.Builder(this)
+                .setTitle("To'liq himoya (Device Owner)")
+                .setMessage("Bu rejimda Android'ning o'zi taqiqlaydi: xavfsiz rejim, Sozlamalardan zavod "
+                        + "sozlamalariga qaytarish, dasturchi rejimi/ADB, Instagram va shu ilovani o'chirish, "
+                        + "yangi foydalanuvchi qo'shish, sana-vaqtni o'zgartirish. Instagram esa \"to'xtatilgan\" bo'ladi.\n\n"
+                        + "Yoqish (bir marta, kompyuter kerak):\n"
+                        + "1. Sozlamalar → Hisoblar: barcha hisoblarni (Google, Xiaomi, Samsung) vaqtincha o'chiring.\n"
+                        + "2. Sozlamalar → Telefon haqida → \"Build raqami\" ni 7 marta bosing → Dasturchi rejimi → "
+                        + "\"USB orqali tuzatish\" ni yoqing.\n"
+                        + "3. Telefonni kompyuterga ulang va kompyuterda buyruqni bajaring:\n\n" + cmd + "\n\n"
+                        + "4. \"Success\" chiqsa, hisoblarni qaytadan qo'shing va bu ilovani oching.\n\n"
+                        + "Bekor qilish: bloklashni parol bilan o'chiring → \"To'liq himoyani bekor qilish\".")
+                .setPositiveButton("Buyruqni nusxalash", (d, w) -> {
+                    android.content.ClipboardManager cm =
+                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("adb", cmd));
+                    toast("Nusxalandi");
+                })
+                .setNegativeButton("Yopish", null)
                 .show();
     }
 

@@ -114,6 +114,7 @@ public class BlockActivity extends Activity {
 
     /** "+5 daqiqa" boshlangach Instagramni ochadi (o'rnatilmagan bo'lsa, faqat xabar chiqaradi). */
     static void openInstagram(Context ctx) {
+        Owner.apply(ctx); // Device Owner rejimida Instagram'ni 5 daqiqaga "to'xtatilgan"dan chiqaradi
         Toast.makeText(ctx, "Instagram " + Store.GRACE_MINUTES + " daqiqaga ochildi", Toast.LENGTH_LONG).show();
         Intent launch = ctx.getPackageManager().getLaunchIntentForPackage("com.instagram.android");
         if (launch == null) launch = ctx.getPackageManager().getLaunchIntentForPackage("com.instagram.lite");
