@@ -9,10 +9,13 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -38,9 +41,19 @@ public class BlockerService extends AccessibilityService {
 
     private static final Set<String> SETTINGS = new HashSet<>(Arrays.asList(
             "com.android.settings", "com.miui.securitycenter", "com.miui.securitymanager",
-            "com.samsung.android.lool", "com.coloros.safecenter", "com.huawei.systemmanager",
+            "com.samsung.android.lool", "com.coloros.safecenter", "com.oplus.safecenter",
+            "com.huawei.systemmanager", "com.hihonor.systemmanager", "com.iqoo.secure",
+            "com.vivo.permissionmanager", "com.transsion.phonemaster",
             "com.google.android.packageinstaller", "com.android.packageinstaller",
             "com.google.android.permissioncontroller", "com.android.permissioncontroller"));
+
+    /** Sozlamalar / ilovani o'chirish oynasimi (turli brendlar uchun nom bo'yicha ham tekshiramiz). */
+    static boolean isSettingsPackage(String pkg) {
+        if (SETTINGS.contains(pkg)) return true;
+        String p = pkg.toLowerCase(Locale.ROOT);
+        return p.contains("settings") || p.contains("packageinstaller") || p.contains("permissioncontroller")
+                || p.contains("securitycenter") || p.contains("safecenter") || p.contains("systemmanager");
+    }
 
     private static final String BLOCKED_HOST = "instagram.com";
 
@@ -107,26 +120,108 @@ public class BlockerService extends AccessibilityService {
         boolean browser = BROWSERS.contains(pkg) && !grace;
         // Sozlamalar himoyasi faqat administrator yoqilganda ishlaydi (aks holda administratorni
         // yoqish oynasining o'zi ham yopilib qolardi) va xizmat yoqilgan zahoti emas.
-        boolean settings = SETTINGS.contains(pkg)
+        boolean settings = isSettingsPackage(pkg)
                 && dpm != null && dpm.isAdminActive(admin)
                 && SystemClock.uptimeMillis() - connectedAt > 3000;
         if (!browser && !settings) return;
 
-        // Kontent o'zgarish hodisalari juda ko'p keladi: tekshiruvni cheklaymiz.
+        // Tezkor yo'l: oyna sarlavhasida ilova nomi bo'lsa (masalan, "Instagram Block'ni o'chirasizmi?").
+        if (settings && eventMentionsApp(event)) {
+            protect();
+            return;
+        }
+
+        // Kontent o'zgarish hodisalari juda ko'p keladi: tekshiruvni cheklaymiz, lekin tashlab
+        // yubormaymiz — sahifa kech chizilsa ham, oxirgi holati albatta tekshiriladi.
         long now = SystemClock.uptimeMillis();
-        if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && now - lastScan < 500) {
+        if (now - lastScan < 400) {
+            scheduleScan(browser, settings);
             return;
         }
         lastScan = now;
+        scan(browser, settings);
+        // Ilova haqida sahifasi ma'lumotlarni kechroq yuklaydi: bir oz keyin yana tekshiramiz.
+        if (settings) scheduleScan(false, true);
+    }
 
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) return;
+    private boolean pendingBrowser;
+    private boolean pendingSettings;
+    private boolean scanScheduled;
+    private final Runnable delayedScan = () -> {
+        scanScheduled = false;
+        lastScan = SystemClock.uptimeMillis();
+        scan(pendingBrowser, pendingSettings);
+        pendingBrowser = false;
+        pendingSettings = false;
+    };
 
-        if (browser && findUrl(root, 0)) {
-            block(BlockActivity.REASON_INSTAGRAM);
-        } else if (settings && findText(root, appName, 0)) {
-            block(BlockActivity.REASON_PROTECT);
+    private void scheduleScan(boolean browser, boolean settings) {
+        pendingBrowser |= browser;
+        pendingSettings |= settings;
+        if (!scanScheduled) {
+            scanScheduled = true;
+            handler.postDelayed(delayedScan, 450);
         }
+    }
+
+    /** Ekrandagi barcha oynalarni (dialoglar ham) ko'rib chiqadi. */
+    private void scan(boolean browser, boolean settings) {
+        if (store == null || !store.isBlocking()) return;
+        if (browser && store.inGrace()) browser = false;
+        for (AccessibilityNodeInfo root : roots()) {
+            CharSequence p = root.getPackageName();
+            String pkg = p == null ? "" : p.toString();
+            if (browser && BROWSERS.contains(pkg) && findUrl(root, 0)) {
+                block(BlockActivity.REASON_INSTAGRAM);
+                return;
+            }
+            if (settings && isSettingsPackage(pkg) && dpm != null && dpm.isAdminActive(admin)
+                    && findText(root, appName, 0)) {
+                protect();
+                return;
+            }
+        }
+    }
+
+    private List<AccessibilityNodeInfo> roots() {
+        List<AccessibilityNodeInfo> out = new ArrayList<>();
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r != null) out.add(r);
+            }
+        } catch (RuntimeException ignored) {
+            // ba'zi telefonlarda oynalar ro'yxati berilmaydi
+        }
+        if (out.isEmpty()) {
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            if (r != null) out.add(r);
+        }
+        return out;
+    }
+
+    private boolean eventMentionsApp(AccessibilityEvent event) {
+        for (CharSequence t : event.getText()) {
+            if (t != null && t.toString().toLowerCase(Locale.ROOT).contains(appName)) return true;
+        }
+        CharSequence d = event.getContentDescription();
+        return d != null && d.toString().toLowerCase(Locale.ROOT).contains(appName);
+    }
+
+    /**
+     * Sozlamalarda shu ilovani o'chirish/administratorni bekor qilish/xizmatni o'chirish oynasi ochilsa:
+     * orqaga qaytaradi (dialog yopiladi), bosh ekranga chiqaradi va "Ruxsat yo'q" oynasini ko'rsatadi.
+     */
+    private void protect() {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastBlock < 800) return;
+        performGlobalAction(GLOBAL_ACTION_BACK);
+        performGlobalAction(GLOBAL_ACTION_HOME);
+        handler.postDelayed(() -> {
+            lastBlock = 0;
+            block(BlockActivity.REASON_PROTECT);
+        }, 350);
+        lastBlock = now;
     }
 
     /** Brauzerning manzil satri (yoki tahrirlanadigan maydon) instagram.com ni o'z ichiga oladimi. */
