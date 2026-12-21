@@ -75,9 +75,13 @@ public class BlockerService extends AccessibilityService {
         }
     };
 
+    /** Xizmat haqiqatan ishlab turibdimi (Sozlamalarda "yoqiq" bo'lsa ham, Xiaomi uni to'xtatib qo'yishi mumkin). */
+    static volatile boolean running;
+
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        running = true;
         store = new Store(this);
         appName = getString(R.string.app_name).toLowerCase(Locale.ROOT);
         connectedAt = SystemClock.uptimeMillis();
@@ -287,7 +291,14 @@ public class BlockerService extends AccessibilityService {
     }
 
     @Override
+    public boolean onUnbind(Intent intent) {
+        running = false;
+        return super.onUnbind(intent);
+    }
+
+    @Override
     public void onDestroy() {
+        running = false;
         handler.removeCallbacks(ownerTick);
         super.onDestroy();
     }

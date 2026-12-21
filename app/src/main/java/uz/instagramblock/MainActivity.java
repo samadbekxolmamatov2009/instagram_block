@@ -66,6 +66,10 @@ public class MainActivity extends Activity {
         Owner.apply(this);
         render();
         autoSetup();
+        // Ilova jarayoni endi ishga tushgan bo'lsa, tizim xizmatni biroz kechroq ulaydi: holatni yangilaymiz.
+        content.postDelayed(() -> {
+            if (!isFinishing()) render();
+        }, 1500);
     }
 
     // ---------------------------------------------------------------- UI
@@ -105,6 +109,7 @@ public class MainActivity extends Activity {
     private void renderMain() {
         boolean blocking = store.isBlocking();
         boolean service = isServiceEnabled();
+        boolean running = BlockerService.running;
         boolean adminOn = dpm.isAdminActive(admin);
         boolean owner = Owner.isOwner(this);
 
@@ -131,6 +136,11 @@ public class MainActivity extends Activity {
         if (blocking && !service) {
             status.addView(text("\u26A0\uFE0F Maxsus imkoniyatlar xizmati o'chib qolgan! Bloklash ishlamayapti — quyida qayta yoqing.",
                     14, Color.parseColor("#FF3B30")));
+        } else if (service && !running) {
+            status.addView(text("\u26A0\uFE0F Xizmat Sozlamalarda yoqiq, lekin telefon uni to'xtatib qo'ygan — "
+                    + "Instagram bloklanmayapti! Maxsus imkoniyatlarda Instagram Block'ni O'CHIRIB, QAYTA YOQING"
+                    + (isXiaomi() ? " va pastdagi \"Avtomatik ishga tushirish\" ni yoqing." : "."),
+                    14, Color.parseColor("#FF3B30")));
         }
         content.addView(status);
 
@@ -138,11 +148,17 @@ public class MainActivity extends Activity {
         LinearLayout perms = card();
         perms.addView(sectionTitle("Kerakli ruxsatlar"));
         perms.addView(permRow("1. Maxsus imkoniyatlar (Accessibility)",
-                "Instagramni aniqlab, yopish uchun kerak.", service,
+                service && !running ? "Yoqiq, lekin ishlamayapti — o'chirib, qayta yoqing."
+                        : "Instagramni aniqlab, yopish uchun kerak.", service && running,
                 v -> openAccessibilitySettings()));
         perms.addView(permRow("2. Qurilma administratori",
                 "Ilovani parolsiz o'chirib tashlashdan himoya qiladi.", adminOn,
                 v -> requestAdmin()));
+        if (isXiaomi()) {
+            perms.addView(permRow("Avtomatik ishga tushirish (Xiaomi)",
+                    "Xiaomi/Redmi/POCO xizmatni to'xtatmasligi uchun YOQING. Batareya tejashni ham \"Cheklovsiz\" qiling.",
+                    false, v -> openAutostart(), "Ochish"));
+        }
         perms.addView(permRow("3. To'liq himoya (Device Owner)",
                 owner ? "Xavfsiz rejim, zavod sozlamalari, ADB va ilovani o'chirish taqiqlangan."
                       : "Ixtiyoriy. Kompyuter orqali bir marta yoqiladi.", owner,
@@ -325,6 +341,27 @@ public class MainActivity extends Activity {
             if (me.equals(c)) return true;
         }
         return false;
+    }
+
+    private static boolean isXiaomi() {
+        String m = (android.os.Build.MANUFACTURER + " " + android.os.Build.BRAND).toLowerCase(java.util.Locale.ROOT);
+        return m.contains("xiaomi") || m.contains("redmi") || m.contains("poco");
+    }
+
+    /** Xiaomi'ning "Avtomatik ishga tushirish" sahifasi; topilmasa — ilova sozlamalari. */
+    private void openAutostart() {
+        try {
+            Intent i = new Intent();
+            i.setComponent(new ComponentName("com.miui.securitycenter",
+                    "com.miui.permcenter.autostart.AutoStartManagementActivity"));
+            startActivity(i);
+            toast("Ro'yxatdan Instagram Block'ni topib, yoqing");
+        } catch (RuntimeException e) {
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", getPackageName(), null));
+            startActivity(i);
+            toast("\"Avtomatik ishga tushirish\" ni yoqing");
+        }
     }
 
     private void openAccessibilitySettings() {
